@@ -56,8 +56,10 @@ const Access_Codes_Page = () => {
           label: '',
           batch: '',
           prefix: '',
+          emails: '',
      });
-     const [justCreated, setJustCreated] = useState<string[]>([]);
+     const [justCreated, setJustCreated] = useState<{ code: string; email: string | null }[]>([]);
+     const [perEmail, setPerEmail] = useState(false);
 
      const [detail, setDetail] = useState<AccessCodeDetail | null>(null);
 
@@ -105,9 +107,20 @@ const Access_Codes_Page = () => {
 
      const sellableBooks = useMemo(() => books.filter((b) => !b.set_parent_id), [books]);
 
+     // Accepts anything people actually paste: commas, semicolons, newlines,
+     // tabs, spaces, or "Name <a@b.com>".
+     const parsedEmails = useMemo(() => {
+          const found = form.emails.match(/[^\s,;<>"']+@[^\s,;<>"']+\.[^\s,;<>"']+/g) || [];
+          return [...new Set(found.map((e) => e.trim().toLowerCase()))];
+     }, [form.emails]);
+
      const createCodes = async () => {
           if (!form.book_id) {
                toast.error('Choose a book');
+               return;
+          }
+          if (perEmail && parsedEmails.length === 0) {
+               toast.error('Add at least one email address');
                return;
           }
           setBusy(true);
@@ -120,8 +133,11 @@ const Access_Codes_Page = () => {
                     label: form.label || undefined,
                     batch: form.batch || undefined,
                     prefix: form.prefix || undefined,
+                    emails: perEmail ? parsedEmails : undefined,
                });
-               setJustCreated(res.data.codes.map((c) => c.code));
+               setJustCreated(
+                    res.data.codes.map((c) => ({ code: c.code, email: c.assigned_email }))
+               );
                toast.success(res.message);
                await load();
                await loadBatches();
@@ -173,6 +189,27 @@ const Access_Codes_Page = () => {
           }
      };
 
+     const reassign = async (row: AccessCodeDetail) => {
+          const next = window.prompt(
+               'Which email should this code work for? Leave empty to let anyone signed in redeem it.',
+               row.assigned_email || ''
+          );
+          if (next === null) return;
+          const trimmed = next.trim().toLowerCase();
+          if (trimmed && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(trimmed)) {
+               toast.error('That does not look like an email address');
+               return;
+          }
+          try {
+               await access_codes_api.update(row.id, { assigned_email: trimmed || null });
+               toast.success(trimmed ? `Code now works for ${trimmed}` : 'Code is open to anyone signed in');
+               setDetail(await access_codes_api.detail(row.id));
+               await load();
+          } catch (err: any) {
+               toast.error(err.response?.data?.message || 'Could not change the address');
+          }
+     };
+
      const copyList = (codes: string[]) => {
           navigator.clipboard
                ?.writeText(codes.join('\n'))
@@ -181,13 +218,14 @@ const Access_Codes_Page = () => {
      };
 
      const exportCsv = () => {
-          const header = 'code,book,batch,uses_used,max_uses,status,expires_at\n';
+          const header = 'code,book,batch,assigned_email,uses_used,max_uses,status,expires_at\n';
           const body = rows
                .map((r) =>
                     [
                          r.code,
                          `"${(r.book_title || '').replace(/"/g, '""')}"`,
                          r.batch || '',
+                         r.assigned_email || '',
                          r.used_count,
                          r.max_uses,
                          statusOf(r),
@@ -231,6 +269,25 @@ const Access_Codes_Page = () => {
 
                {showForm && (
                     <section className="ac_page__form_card">
+                         <div className="ac_page__modes">
+                              <button
+                                   type="button"
+                                   className={!perEmail ? 'is_on' : ''}
+                                   onClick={() => setPerEmail(false)}
+                              >
+                                   Open codes
+                                   <small>Anyone signed in can redeem</small>
+                              </button>
+                              <button
+                                   type="button"
+                                   className={perEmail ? 'is_on' : ''}
+                                   onClick={() => setPerEmail(true)}
+                              >
+                                   One code per email
+                                   <small>Only that person can redeem</small>
+                              </button>
+                         </div>
+
                          <div className="ac_page__form_grid">
                               <label>
                                    <span>Book</span>
@@ -246,26 +303,45 @@ const Access_Codes_Page = () => {
                                         ))}
                                    </select>
                               </label>
-                              <label>
-                                   <span>How many codes</span>
-                                   <input
-                                        type="number"
-                                        min={1}
-                                        max={500}
-                                        value={form.quantity}
-                                        onChange={(e) => setForm((f) => ({ ...f, quantity: Number(e.target.value) }))}
-                                   />
-                              </label>
-                              <label>
-                                   <span>Uses per code</span>
-                                   <input
-                                        type="number"
-                                        min={1}
-                                        value={form.max_uses}
-                                        onChange={(e) => setForm((f) => ({ ...f, max_uses: Number(e.target.value) }))}
-                                   />
-                                   <small>1 = single-use. Higher = one shared code, one use per account.</small>
-                              </label>
+                              {perEmail ? (
+                                   <label className="ac_page__wide">
+                                        <span>Email addresses</span>
+                                        <textarea
+                                             rows={6}
+                                             value={form.emails}
+                                             placeholder={'one@company.com\ntwo@company.com'}
+                                             onChange={(e) => setForm((f) => ({ ...f, emails: e.target.value }))}
+                                        />
+                                        <small>
+                                             {parsedEmails.length} address(es) found. One single-use code each,
+                                             and it only works for that account. Paste from a sheet - commas,
+                                             spaces or new lines all work.
+                                        </small>
+                                   </label>
+                              ) : (
+                                   <>
+                                        <label>
+                                             <span>How many codes</span>
+                                             <input
+                                                  type="number"
+                                                  min={1}
+                                                  max={500}
+                                                  value={form.quantity}
+                                                  onChange={(e) => setForm((f) => ({ ...f, quantity: Number(e.target.value) }))}
+                                             />
+                                        </label>
+                                        <label>
+                                             <span>Uses per code</span>
+                                             <input
+                                                  type="number"
+                                                  min={1}
+                                                  value={form.max_uses}
+                                                  onChange={(e) => setForm((f) => ({ ...f, max_uses: Number(e.target.value) }))}
+                                             />
+                                             <small>1 = single-use. Higher = one shared code, one use per account.</small>
+                                        </label>
+                                   </>
+                              )}
                               <label>
                                    <span>Last date to redeem</span>
                                    <input
@@ -318,11 +394,26 @@ const Access_Codes_Page = () => {
                               <div className="ac_page__created">
                                    <div className="ac_page__created_head">
                                         <strong>{justCreated.length} new code(s)</strong>
-                                        <button type="button" onClick={() => copyList(justCreated)}>
+                                        <button
+                                             type="button"
+                                             onClick={() =>
+                                                  copyList(
+                                                       justCreated.map((c) =>
+                                                            c.email ? `${c.email},${c.code}` : c.code
+                                                       )
+                                                  )
+                                             }
+                                        >
                                              Copy all
                                         </button>
                                    </div>
-                                   <textarea readOnly rows={Math.min(12, justCreated.length)} value={justCreated.join('\n')} />
+                                   <textarea
+                                        readOnly
+                                        rows={Math.min(12, justCreated.length)}
+                                        value={justCreated
+                                             .map((c) => (c.email ? `${c.email},${c.code}` : c.code))
+                                             .join('\n')}
+                                   />
                               </div>
                          )}
                     </section>
@@ -376,6 +467,7 @@ const Access_Codes_Page = () => {
                                    <th>Code</th>
                                    <th>Book</th>
                                    <th>Batch</th>
+                                   <th>Issued to</th>
                                    <th>Uses</th>
                                    <th>Expires</th>
                                    <th>Status</th>
@@ -401,6 +493,9 @@ const Access_Codes_Page = () => {
                                              </td>
                                              <td className="ac_page__book">{row.book_title}</td>
                                              <td>{row.batch || '—'}</td>
+                                             <td className="ac_page__email">
+                                                  {row.assigned_email || <span className="ac_page__muted">Anyone</span>}
+                                             </td>
                                              <td>
                                                   {row.used_count}/{row.max_uses}
                                              </td>
@@ -461,6 +556,19 @@ const Access_Codes_Page = () => {
                               </div>
 
                               <dl className="ac_page__facts">
+                                   <dt>Issued to</dt>
+                                   <dd>
+                                        {detail.assigned_email || (
+                                             <span className="ac_page__muted">Anyone signed in</span>
+                                        )}{' '}
+                                        <button
+                                             type="button"
+                                             className="ac_page__link"
+                                             onClick={() => reassign(detail)}
+                                        >
+                                             Change
+                                        </button>
+                                   </dd>
                                    <dt>Uses</dt>
                                    <dd>
                                         {detail.used_count} of {detail.max_uses} ({Math.max(0, detail.max_uses - detail.used_count)} left)
