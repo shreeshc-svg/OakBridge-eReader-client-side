@@ -87,3 +87,9 @@ export const WishlistPage = lazy(() =>
           return { default: () => <div>Wishlist Page</div> };
      })
 );
+
+export const RedeemPage = lazy(() =>
+     import('../../features/access_codes/pages/Redeem_Page').catch(() => {
+          return { default: () => <div>Redeem Page</div> };
+     })
+);

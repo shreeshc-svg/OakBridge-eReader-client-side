@@ -20,6 +20,7 @@ import {
      PurchasesPage,
      ProfilePage,
      WishlistPage,
+     RedeemPage,
 } from './routes';
 import { useAuthStore, getDashboardPathForRole } from '../../store/auth.store';
 
@@ -128,6 +129,14 @@ export const router = createBrowserRouter([
           element: (
                <Suspense fallback={<Loading_Screen />}>
                     <Reader />
+               </Suspense>
+          ),
+     },
+     {
+          path: '/redeem',
+          element: (
+               <Suspense fallback={<Loading_Screen />}>
+                    <RedeemPage />
                </Suspense>
           ),
      },

@@ -34,6 +34,7 @@ import Ebooks_Page from './Ebooks_Page';
 import Coupons_Page from './Coupons_Page';
 import Email_Updates_Page from './Email_Updates_Page';
 import Customers_Page from './Customers_Page';
+import Access_Codes_Page from './Access_Codes_Page';
 import './Superadmin_Dashboard.scss';
 
 const getIcon = (item: string) => {
@@ -85,6 +86,10 @@ const getIcon = (item: string) => {
           case 'Customers':
                return (
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+               );
+          case 'Access Codes':
+               return (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="7.5" cy="15.5" r="4.5" /><path d="m10.5 12.5 7-7" /><path d="m15 5 3 3" /><path d="m18.5 1.5 4 4-4 4" /></svg>
                );
           case 'Free Candidates':
                return (
@@ -210,6 +215,9 @@ const Superadmin_Dashboard = () => {
           if (!sidebarItems.includes('Customers')) {
                sidebarItems.push('Customers');
           }
+          if (!sidebarItems.includes('Access Codes')) {
+               sidebarItems.push('Access Codes');
+          }
           if (!sidebarItems.includes('Free Candidates')) {
                sidebarItems.push('Free Candidates');
           }
@@ -286,6 +294,10 @@ const Superadmin_Dashboard = () => {
 
           if (activeTab === 'Customers' && role === 'SUPERADMIN') {
                return <Customers_Page />;
+          }
+
+          if (activeTab === 'Access Codes' && role === 'SUPERADMIN') {
+               return <Access_Codes_Page />;
           }
 
           if (activeTab === 'Free Candidates' && role === 'SUPERADMIN') {
