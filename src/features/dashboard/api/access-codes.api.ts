@@ -7,6 +7,7 @@ export interface AccessCodeRow {
      book_title: string;
      label: string | null;
      batch: string | null;
+     assigned_email: string | null;
      max_uses: number;
      used_count: number;
      expires_at: string | null;
@@ -43,6 +44,8 @@ export interface CreateCodesPayload {
      label?: string;
      batch?: string;
      prefix?: string;
+     /** One single-use code per address, usable only by that account. */
+     emails?: string[];
 }
 
 export const access_codes_api = {
@@ -79,14 +82,23 @@ export const access_codes_api = {
           const response = await apiClient.post<{
                success: boolean;
                message: string;
-               data: { book: { id: string; title: string }; codes: { id: string; code: string }[] };
+               data: {
+                    book: { id: string; title: string };
+                    codes: { id: string; code: string; assigned_email: string | null }[];
+               };
           }>('/access-codes', payload);
           return response.data;
      },
 
      update: async (
           id: string,
-          payload: { is_active?: boolean; expires_at?: string | null; max_uses?: number; label?: string }
+          payload: {
+               is_active?: boolean;
+               expires_at?: string | null;
+               max_uses?: number;
+               label?: string;
+               assigned_email?: string | null;
+          }
      ) => {
           const response = await apiClient.patch<{ success: boolean; message: string }>(
                `/access-codes/${id}`,
